@@ -18,9 +18,20 @@ Entry point: `main.py` -> `async generate(image, seed, witness) -> str | None`.
 5. **Output.** `miner/wrap.py` centres the module, scales it uniformly to fit the unit cube, and tilts a low object
    15 degrees toward the front cameras. The returned module is exactly what was rendered.
 
-Every decision depends only on model replies and renders, so a replay with recorded replies repeats it. Connection
-resets are retried after 15, 45, 90 and 150 seconds; after that the error is raised and the miner runtime retries the
-prompt in its next pass.
+Every decision depends only on model replies and renders, so a replay with recorded replies repeats it.
+
+## Failures (`miner/calls.py`)
+
+- **Transient failures are retried, then raised.** These are connection resets and timeouts (waits of 15, 45, 90
+  and 150 seconds) and rate limits, provider outages and refused credentials (waits of 20, 60, 120 and 240 seconds).
+  When raised, the miner runtime retries the prompt in its next pass and reuses every call that already succeeded.
+  A passing outage never becomes a skipped step, the fallback module or `None`.
+- **A final provider answer gets one attempt.** That covers 400, 404, 422 and an unusable reply. The step is
+  skipped, so a replay finds exactly one recorded outcome.
+- **Requests stay under the witness's 8 MiB body limit.** If a request would exceed it, its images are scaled down
+  deterministically until it fits.
+- **Three draft attempts come before the fallback module.** A response without usage is charged at its reserved
+  worst case.
 
 ## Tests
 

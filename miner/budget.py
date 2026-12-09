@@ -69,7 +69,8 @@ class Budget:
         self.release(estimate)
         input_tokens = int(getattr(usage, "input_tokens", 0) or 0)
         output_tokens = int(getattr(usage, "output_tokens", 0) or 0)
-        cost = credits(model, input_tokens, output_tokens)
+        # A response without usage still cost something: count the worst case reserved for it, never zero.
+        cost = credits(model, input_tokens, output_tokens) if input_tokens or output_tokens else estimate
         self.spent += cost
         self.calls += 1
         self.log.append({"request_id": request_id, "model": model, "in": input_tokens, "out": output_tokens, "credits": cost})

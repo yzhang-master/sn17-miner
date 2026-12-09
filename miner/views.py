@@ -25,6 +25,23 @@ def image_part(png: bytes, detail: str = "high") -> dict:
     return {"type": "input_image", "image_url": data_url(png), "detail": detail}
 
 
+def shrink_part(part: dict, max_side: int) -> dict:
+    """The same image part with its picture scaled down so its longer side is at most max_side.
+
+    Used only when a request would exceed the witness's body limit. Same bytes in, same bytes out (fixed
+    size arithmetic, LANCZOS, PNG), so a replay rebuilds the identical request.
+    """
+    header, _, payload = part["image_url"].partition(",")
+    picture = Image.open(io.BytesIO(base64.b64decode(payload))).convert("RGB")
+    width, height = picture.size
+    if max(width, height) > max_side:
+        scale = max_side / max(width, height)
+        picture = picture.resize((max(1, round(width * scale)), max(1, round(height * scale))), Image.Resampling.LANCZOS)
+    buffer = io.BytesIO()
+    picture.save(buffer, "PNG")
+    return {**part, "image_url": data_url(buffer.getvalue())}
+
+
 def as_png(image: bytes, max_side: int = 1024) -> bytes:
     """The prompt photo as a PNG no larger than max_side (keeps image tokens bounded)."""
     picture = Image.open(io.BytesIO(image)).convert("RGB")

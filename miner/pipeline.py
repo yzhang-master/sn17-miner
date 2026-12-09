@@ -1,4 +1,5 @@
-"""Miner s3: read the photo's text, draft one module, then improve it through judged rewrites and edits.
+"""Miner s8 (s5 with Round 10 risk fixes): read the photo's text, draft one module, then improve it through judged
+rewrites.
 
 Per prompt:
 1. Two independent reads of any visible text; only items both reads agree on are passed on.
@@ -177,7 +178,7 @@ class Pipeline:
             return await self.realize(fixed, request_id + 1, repairs - 1)
 
     async def draft(self) -> Version | None:
-        for attempt in range(2):
+        for attempt in range(3):  # request ids 10, 20, 30 (repairs: base+1, base+2); the fallback only after all three
             base = 10 + 10 * attempt
             content = [self.photo, {"type": "input_text", "text": prompts.DRAFT}]
             version = await self.realize(await self.module(base, DRAFT_EFFORT, DRAFT_MAX, content), base + 1)  # repairs: base+1, base+2
@@ -240,9 +241,9 @@ async def run(image: bytes, seed: int, witness: Any) -> str | None:
         return await pipeline.run()
     except (APIConnectionError, APITimeoutError, RenderUnavailable):
         raise  # infrastructure: the runtime retries the prompt in its next pass
-    except WitnessError as error:
-        if error.source != "provider":
-            raise
-        return pipeline.current.wrapped if pipeline.current else None
+    except WitnessError:
+        if pipeline.current is not None:
+            return pipeline.current.wrapped
+        raise  # never submit None: the runtime retries the prompt in its next pass
     except OutOfBudget:
         return pipeline.current.wrapped if pipeline.current else fallback()
